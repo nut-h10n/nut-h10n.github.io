@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14b8a6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>口袋账本</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ==================== 记账 ==================== -->
+  <main class="page active" data-page="book">
+    <header class="top">
+      <div class="top-info">
+        <p class="top-greet">POCKET BOOK · 口袋账本</p>
+        <h1 class="top-date">记一笔</h1>
+      </div>
+      <div class="top-total">
+        <span>本月支出</span>
+        <b id="topMonthTotal">¥0.00</b>
+      </div>
+    </header>
+
+    <!-- 智能输入 -->
+    <section class="smart-box">
+      <div class="smart-row">
+        <span class="smart-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+        </span>
+        <input id="smartInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="120" placeholder="一句话记账，如：午餐 95">
+        <button class="parse-btn" id="parseBtn" aria-label="解析账单">解析</button>
+      </div>
+      <p class="smart-tip">支持多笔「早餐 20 午餐 35」· 日期「昨天买书 50」</p>
+    </section>
+
+    <button class="manual-entry" id="btnManual">
+      <span class="manual-ic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span><b>手动记一笔</b><small>支出 / 收入 / 转账 · 支持计算键盘</small></span>
+      <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+    </button>
+
+    <!-- 解析预览 -->
+    <section id="previewSec" hidden>
+      <div class="sec-head">
+        <h2>确认账单 <span class="count-pill" id="previewCount">0</span></h2>
+        <span class="sec-note">可修改后保存</span>
+      </div>
+      <div id="previewList" class="preview-list"></div>
+      <div class="preview-actions">
+        <button class="btn-ghost" id="cancelPreview">取消</button>
+        <button class="btn-primary grow" id="confirmPreview">确认记账</button>
+      </div>
+    </section>
+
+    <!-- 账单列表 -->
+    <div class="sec-head list-head">
+      <h2>账单明细</h2>
+      <div class="seg small" id="listSeg">
+        <button data-range="today" class="active">今日</button>
+        <button data-range="month">本月</button>
+      </div>
+    </div>
+    <p class="list-summary" id="listSummary">0 笔 · 支出 ¥0.00</p>
+
+    <div class="data-tip" id="dataTip" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 2.8 20h18.4z"/><path d="M12 9v5M12 17.2v.1"/></svg>
+      <span class="data-tip-text"></span>
+    </div>
+
+    <div id="recordList" class="record-list"></div>
+
+    <div class="empty" id="listEmpty" hidden>
+      <div class="empty-ic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8 3.5V2M16 3.5V2M4.5 8.5h15"/><path d="M8.5 12.5h7M8.5 16h4.5"/></svg>
+      </div>
+      <p class="empty-t">还没有账单</p>
+      <p class="empty-s">一句话记账，或用「手动记一笔」详细记录</p>
+      <button class="btn-ghost" id="btnEmptyTry">试试记一笔</button>
+    </div>
+
+    <div class="page-pad"></div>
+  </main>
+
+  <!-- ==================== 统计 ==================== -->
+  <main class="page" data-page="stats">
+    <header class="top">
+      <div class="top-info">
+        <p class="top-greet">数据回顾</p>
+        <h1 class="top-date">统计</h1>
+      </div>
+    </header>
+
+    <div class="seg period-seg" id="periodSeg">
+      <button data-p="week">周</button>
+      <button data-p="month" class="active">月</button>
+      <button data-p="year">年</button>
+      <button data-p="custom">自定义</button>
+    </div>
+
+    <div class="month-nav" id="periodNav">
+      <button class="month-arrow" id="prevPeriod" aria-label="上一周期">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="14.5 5.5 8 12 14.5 18.5"/></svg>
+      </button>
+      <span id="statPeriod">—</span>
+      <button class="month-arrow" id="nextPeriod" aria-label="下一周期">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9.5 5.5 16 12 9.5 18.5"/></svg>
+      </button>
+    </div>
+
+    <div class="custom-range" id="customRange" hidden>
+      <input type="date" id="customStart" aria-label="开始日期">
+      <span>至</span>
+      <input type="date" id="customEnd" aria-label="结束日期">
+      <button class="btn-ghost" id="applyCustom">应用</button>
+    </div>
+
+    <div class="stat-hero">
+      <p class="stat-hero-label">支出总额</p>
+      <p class="stat-hero-num" id="statTotal">¥0.00</p>
+      <p class="stat-hero-sub" id="statCount">0 笔账单</p>
+    </div>
+
+    <div class="stat-mini">
+      <div><span>收入</span><b id="statIncome">¥0.00</b></div>
+      <div><span>结余</span><b id="statBalance">¥0.00</b></div>
+      <div><span>转账</span><b id="statTransfer">¥0.00</b></div>
+    </div>
+
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h3 class="card-title">分类占比</h3>
+        <div class="seg tiny" id="statTypeSeg">
+          <button data-t="expense" class="active">支出</button>
+          <button data-t="income">收入</button>
+          <button data-t="transfer">转账</button>
+        </div>
+      </div>
+      <div class="donut-wrap">
+        <canvas id="pieCanvas" width="240" height="240" role="img" aria-label="分类占比饼图"></canvas>
+        <div class="donut-center"><span>合计</span><b id="pieCenter">¥0</b></div>
+      </div>
+      <div id="catBreakdown" class="breakdown"></div>
+      <p class="chart-empty" id="catEmpty" hidden>当前范围内没有账单，记一笔后这里会显示占比</p>
+    </section>
+
+    <div class="page-pad"></div>
+  </main>
+
+  <!-- ==================== 存钱罐 ==================== -->
+  <main class="page" data-page="piggy">
+    <header class="top">
+      <div class="top-info">
+        <p class="top-greet">SAVING GOALS · 一点点攒起来</p>
+        <h1 class="top-date">存钱罐</h1>
+      </div>
+      <button class="top-add" id="btnPiggyAdd" aria-label="新建存钱罐">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </header>
+
+    <div class="piggy-summary">
+      <div><span>存款合计</span><b id="piggyTotal">¥0.00</b></div>
+      <div><span>进行中</span><b id="piggyActiveCount">0</b></div>
+      <div><span>已存满</span><b id="piggyFullCount">0</b></div>
+    </div>
+
+    <div class="seg piggy-seg" id="piggySeg">
+      <button data-v="active" class="active">进行中</button>
+      <button data-v="archived">已归档</button>
+    </div>
+
+    <div class="piggy-list" id="piggyList"></div>
+
+    <div class="empty" id="piggyEmpty" hidden>
+      <div class="empty-ic emoji">🐷</div>
+      <p class="empty-t" id="piggyEmptyTitle">还没有存钱罐</p>
+      <p class="empty-s" id="piggyEmptySub">给梦想起个名字，从今天开始一点点攒</p>
+      <button class="btn-ghost" id="btnPiggyEmptyAdd">新建存钱罐</button>
+    </div>
+
+    <div class="page-pad"></div>
+  </main>
+
+  <!-- ==================== 设置 ==================== -->
+  <main class="page" data-page="settings">
+    <header class="top">
+      <div class="top-info">
+        <p class="top-greet">数据与偏好</p>
+        <h1 class="top-date">设置</h1>
+      </div>
+    </header>
+
+    <div class="storage-card">
+      <div class="storage-ic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      </div>
+      <div>
+        <p class="storage-title">本地账本</p>
+        <p class="storage-sub"><span id="settingRecordCount">0</span> 条记录 · 仅保存在这台设备</p>
+      </div>
+    </div>
+
+    <div class="data-tip" id="settingsDataTip" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 2.8 20h18.4z"/><path d="M12 9v5M12 17.2v.1"/></svg>
+      <span class="data-tip-text"></span>
+    </div>
+
+    <section class="settings-group">
+      <h2 class="group-title">账本配置</h2>
+      <button class="setting-row" id="btnCatManage">
+        <span class="row-ic c5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/></svg></span>
+        <span class="row-text"><b>类别管理</b><small>按支出 / 收入 / 转账增删改类别</small></span>
+        <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="setting-row" id="btnSound">
+        <span class="row-ic c6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 8.8H3.5v6.4h3L11 19z"/><path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11"/></svg></span>
+        <span class="row-text"><b>操作音效</b><small>保存账单、存钱取钱时播放提示音</small></span>
+        <span class="switch" id="soundSwitch"></span>
+      </button>
+    </section>
+
+    <section class="settings-group">
+      <h2 class="group-title">备份与恢复</h2>
+      <button class="setting-row" id="btnExportCsv">
+        <span class="row-ic c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 10.5l4 4 4-4"/><path d="M4.5 17.5v2h15v-2"/></svg></span>
+        <span class="row-text"><b>导出 CSV</b><small>适合 Excel 查看，金额以元显示</small></span>
+        <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="setting-row" id="btnExportJson">
+        <span class="row-ic c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 10.5l4 4 4-4"/><path d="M4.5 17.5v2h15v-2"/></svg></span>
+        <span class="row-text"><b>导出 JSON</b><small>完整备份，可用于恢复账本</small></span>
+        <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="setting-row" id="btnImport">
+        <span class="row-ic c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16.5v-11M8 9.5l4-4 4 4"/><path d="M4.5 17.5v2h15v-2"/></svg></span>
+        <span class="row-text"><b>导入账目</b><small>支持 CSV / JSON，合并或覆盖需确认</small></span>
+        <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <input type="file" id="importFile" accept=".csv,.json,text/csv,application/json" hidden>
+    </section>
+
+    <section class="settings-group">
+      <h2 class="group-title">危险操作</h2>
+      <button class="setting-row danger" id="btnClear">
+        <span class="row-ic c4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 13.2h9l1-13.2M10 10.5v6M14 10.5v6"/></svg></span>
+        <span class="row-text"><b>清空所有数据</b><small>不可恢复，请先导出备份</small></span>
+        <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+    </section>
+
+    <p class="privacy-note">所有账目仅存储在本机浏览器（localStorage），不会上传到任何服务器。清理浏览器数据前请先导出备份。</p>
+    <div class="page-pad"></div>
+  </main>
+
+  <!-- ==================== 底部导航 ==================== -->
+  <nav class="tabbar">
+    <button class="tab active" data-tab="book">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8 3.5V2M16 3.5V2M4.5 8.5h15"/><path d="M8 12.5h8M8 16h5"/></svg>
+      <span>记账</span>
+    </button>
+    <button class="tab" data-tab="stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20.5V11M10 20.5V4.5M16 20.5v-9M21 20.5H3.5"/></svg>
+      <span>统计</span>
+    </button>
+    <button class="tab" data-tab="piggy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 12.8c0-3.5 3.4-6.1 7.6-6.1 1 0 2 .15 2.9.43L18.5 5.5l-.4 3.9c1.2 1 1.9 2.2 1.9 3.4 0 3.5-3.4 6.1-7.6 6.1-.9 0-1.8-.12-2.6-.35L6.3 20l.4-3.7c-1.5-1-2.5-2.2-2.5-3.5z"/><path d="M8.5 11.5v.1M15.8 11.5v.1"/></svg>
+      <span>存钱罐</span>
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3v-4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V3h4v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4h-.2a1.7 1.7 0 0 0-1.6 1z"/></svg>
+      <span>设置</span>
+    </button>
+  </nav>
+
+  <!-- ==================== 手动记账抽屉 ==================== -->
+  <div class="mask sheet-mask" id="manualMask">
+    <div class="sheet manual-sheet" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+      <div class="sheet-head">
+        <h2 id="manualTitle">手动记一笔</h2>
+        <button class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <div class="seg type-seg" id="mType">
+          <button data-t="expense" class="active">支出</button>
+          <button data-t="income">收入</button>
+          <button data-t="transfer">转账</button>
+        </div>
+
+        <div class="m-block">
+          <div class="m-label"><span>类别</span><button class="link-btn" id="mCatAdd">+ 新增</button></div>
+          <div class="cat-grid" id="mCats"></div>
+        </div>
+
+        <div class="m-row">
+          <label class="m-field"><span>日期</span><input type="date" id="mDate"></label>
+          <label class="m-field"><span>时间</span><input type="time" id="mTime"></label>
+        </div>
+
+        <label class="m-field note-field"><span>备注（选填）</span><input type="text" id="mNote" maxlength="40" placeholder="例如：和朋友聚餐"></label>
+      </div>
+
+      <div class="calc-panel">
+        <div class="m-block">
+          <div class="m-label"><span>金额（元）</span><span class="m-hint">可点击键盘计算</span></div>
+          <div class="amount-display">
+            <span class="amt-cur">¥</span>
+            <span class="amt-value" id="mAmount">0.00</span>
+            <span class="amt-expr" id="mExpr"></span>
+          </div>
+        </div>
+        <div class="keypad" id="keypad">
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="÷" class="op">÷</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="×" class="op">×</button>
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="-" class="op">−</button>
+          <button data-k="0">0</button><button data-k=".">.</button><button data-k="back" class="util">⌫</button><button data-k="+" class="op">+</button>
+          <button data-k="clear" class="util wide">AC</button><button data-k="=" class="equals wide">=</button>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <button class="btn-primary grow" id="mSave">保存账单</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 类别管理抽屉 ==================== -->
+  <div class="mask sheet-mask" id="catMask">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="catTitle">
+      <div class="sheet-head">
+        <h2 id="catTitle">类别管理</h2>
+        <button class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="seg type-seg" id="catTypeSeg">
+          <button data-t="expense" class="active">支出</button>
+          <button data-t="income">收入</button>
+          <button data-t="transfer">转账</button>
+        </div>
+        <div id="catList" class="cat-manage-list"></div>
+        <button class="add-cat-btn" id="catAdd">＋ 添加类别</button>
+        <p class="cat-note">「其他」不可删除；删除类别时，已有账单会自动归入「其他」。</p>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn-primary grow" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 存钱罐资料抽屉 ==================== -->
+  <div class="mask sheet-mask" id="pfMask">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+      <div class="sheet-head">
+        <h2 id="pfTitle">新建存钱罐</h2>
+        <button class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <label class="m-field"><span>名字</span><input type="text" id="pfName" maxlength="12" placeholder="例如：旅行基金"></label>
+        <div class="m-block" style="margin-top:14px">
+          <div class="m-label"><span>形象</span><span class="m-hint">选一个喜欢的</span></div>
+          <div class="pig-icon-grid" id="pfIcons"></div>
+        </div>
+        <label class="m-field"><span>目标金额（元）</span><input type="text" id="pfTarget" inputmode="decimal" maxlength="12" placeholder="例如：5000"></label>
+        <p class="cat-note" id="pfCreated">创建时间：今天</p>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn-primary grow" id="pfSave">保存存钱罐</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 存钱 / 取钱抽屉 ==================== -->
+  <div class="mask sheet-mask" id="pmMask">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+      <div class="sheet-head">
+        <h2 id="pmTitle">存入</h2>
+        <button class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <p class="pm-bank" id="pmBank"></p>
+        <div class="seg type-seg" id="pmKind">
+          <button data-k="deposit" class="active">存入</button>
+          <button data-k="withdraw">取出</button>
+        </div>
+        <div class="m-row">
+          <label class="m-field"><span>日期</span><input type="date" id="pmDate"></label>
+          <label class="m-field"><span>时间</span><input type="time" id="pmTime"></label>
+        </div>
+        <label class="m-field note-field"><span id="pmNoteLabel">备注（选填）</span><input type="text" id="pmNote" maxlength="60" placeholder="例如：这个月奖金"></label>
+      </div>
+      <div class="calc-panel">
+        <div class="m-block">
+          <div class="m-label"><span>金额（元）</span><span class="m-hint" id="pmAvail"></span></div>
+          <div class="amount-display">
+            <span class="amt-cur">¥</span>
+            <span class="amt-value" id="pmAmount">0.00</span>
+            <span class="amt-expr" id="pmExpr"></span>
+          </div>
+        </div>
+        <div class="keypad" id="pmKeypad">
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="÷" class="op">÷</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="×" class="op">×</button>
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="-" class="op">−</button>
+          <button data-k="0">0</button><button data-k=".">.</button><button data-k="back" class="util">⌫</button><button data-k="+" class="op">+</button>
+          <button data-k="clear" class="util wide">AC</button><button data-k="=" class="equals wide">=</button>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn-primary grow" id="pmSave">确认存入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 存钱罐明细抽屉 ==================== -->
+  <div class="mask sheet-mask" id="pdMask">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pdTitle">
+      <div class="sheet-head">
+        <h2 id="pdTitle">存钱罐明细</h2>
+        <button class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="pd-hero" id="pdHero"></div>
+        <div class="sec-head"><h2>存取记录</h2><span class="sec-note" id="pdCount"></span></div>
+        <div class="pd-logs" id="pdLogs"></div>
+      </div>
+      <div class="sheet-foot pd-foot">
+        <button class="btn-ghost" id="pdManage">管理</button>
+        <button class="btn-ghost" id="pdWithdraw">取出</button>
+        <button class="btn-primary grow" id="pdDeposit">存入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 存钱罐管理抽屉 ==================== -->
+  <div class="mask sheet-mask" id="paMask">
+    <div class="sheet sheet-narrow" role="dialog" aria-modal="true" aria-labelledby="paTitle">
+      <div class="sheet-head">
+        <h2 id="paTitle">管理存钱罐</h2>
+        <button class="icon-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <button class="action-row" id="paEdit">编辑资料<span>名字 / 形象 / 目标金额</span></button>
+        <button class="action-row" id="paArchive">归档</button>
+        <button class="action-row danger" id="paDelete">删除存钱罐<span>连同全部存取记录</span></button>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn-ghost grow" data-close>取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 文本输入弹窗 ==================== -->
+  <div class="mask" id="inputMask">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ipTitle">
+      <h2 id="ipTitle">输入名称</h2>
+      <input class="ip-input" id="ipInput" type="text" maxlength="8" placeholder="最多 8 个字">
+      <div class="dialog-actions">
+        <button class="btn-ghost" id="ipCancel">取消</button>
+        <button class="btn-primary" id="ipOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 确认弹窗 ==================== -->
+  <div class="mask" id="confirmMask">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+      <div class="dialog-ic" id="cfIcon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.2v.1"/></svg>
+      </div>
+      <h2 id="cfTitle">确认操作</h2>
+      <p id="cfMsg"></p>
+      <div class="dialog-actions">
+        <button class="btn-ghost" id="cfCancel">取消</button>
+        <button class="btn-ghost accent" id="cfExtra" hidden></button>
+        <button class="btn-primary" id="cfOk">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== iOS 下载提示 ==================== -->
+  <div class="mask" id="downloadMask">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlTitle">
+      <div class="dialog-ic ok">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 10.5l4 4 4-4"/><path d="M4.5 17.5v2h15v-2"/></svg>
+      </div>
+      <h2 id="dlTitle">文件已准备好</h2>
+      <p>iOS Safari 不支持直接下载。请长按下方链接，选择「存储到文件」或「在新标签页打开」后保存。</p>
+      <a class="dl-link" id="dlLink" href="#" target="_blank" rel="noopener">打开备份文件</a>
+      <p class="dl-name" id="dlName"></p>
+      <div class="dialog-actions single">
+        <button class="btn-primary" id="dlClose">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="logic.js"></script>
+<script src="storage.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
