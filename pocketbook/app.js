@@ -30,12 +30,14 @@ let mType = 'expense';
 let mCat = '';
 let calc = makeCalc();
 let catManageType = 'expense';
+let editingRecordId = null;
 
 /* 存钱罐状态 */
 let piggies = S.readPiggybanks();
 let piggyView = 'active';
 let editingPiggyId = null;
 let activePiggyId = null;
+let editingLogId = null;
 let moveKind = 'deposit';
 let pigIconKey = L.PIGGY_ICONS[0].key;
 let pigCalc = makeCalc();
@@ -91,6 +93,30 @@ function answerInput(value) {
   $('#inputMask').classList.remove('show');
   const resolve = inputResolve;
   inputResolve = null;
+  if (resolve) resolve(value);
+}
+
+let iconResolve = null;
+let pickedIcon = '';
+function askIcon(title, current) {
+  return new Promise(resolve => {
+    iconResolve = resolve;
+    pickedIcon = String(current || '').slice(0, 4);
+    $('#iconTitle').textContent = title || '选择图标';
+    $('#iconCustom').value = pickedIcon;
+    renderIconPicker();
+    $('#iconMask').classList.add('show');
+  });
+}
+function renderIconPicker() {
+  $('#iconPicker').innerHTML = L.CATEGORY_ICONS.map(ic =>
+    `<button type="button" class="icon-option${ic === pickedIcon ? ' active' : ''}" data-icon="${esc(ic)}" aria-label="图标 ${esc(ic)}">${esc(ic)}</button>`
+  ).join('');
+}
+function answerIcon(value) {
+  $('#iconMask').classList.remove('show');
+  const resolve = iconResolve;
+  iconResolve = null;
   if (resolve) resolve(value);
 }
 
@@ -277,7 +303,7 @@ function bindSwipes() {
   $$('.record-swipe').forEach(row => {
     const body = row.querySelector('.record-body');
     const del = row.querySelector('.record-del');
-    let sx = 0, sy = 0, lastX = 0, base = 0, active = false, lock = null;
+    let sx = 0, sy = 0, lastX = 0, base = 0, active = false, lock = null, suppressClick = false;
     const setX = x => { body.style.transform = 'translateX(' + x + 'px)'; };
     body.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -301,6 +327,7 @@ function bindSwipes() {
       if (!active) return;
       active = false;
       if (lock === 'x') {
+        suppressClick = true; // 滑动结束时浏览器仍会派发 click，不能当成点击编辑
         const finalX = base + (lastX - sx);
         if (finalX < -40) openRow(row, setX); else closeRow(row, setX);
       }
@@ -308,7 +335,11 @@ function bindSwipes() {
     };
     body.addEventListener('pointerup', end);
     body.addEventListener('pointercancel', end);
-    body.addEventListener('click', () => { if (row.classList.contains('open')) closeRow(row, setX); });
+    body.addEventListener('click', () => {
+      if (suppressClick) { suppressClick = false; return; }
+      if (row.classList.contains('open')) { closeRow(row, setX); return; }
+      openManual(row.dataset.id);
+    });
     del.addEventListener('click', async () => {
       const r = records.find(x => x.id === row.dataset.id);
       if (!r) return;
@@ -380,14 +411,23 @@ function renderManualCats() {
     </button>`).join('');
 }
 
-function openManual() {
-  mType = 'expense';
+function openManual(id) {
+  editingRecordId = id || null;
+  const rec = editingRecordId ? records.find(r => r.id === editingRecordId) : null;
+  mType = rec ? rec.type : 'expense';
+  if (L.TYPE_LIST.indexOf(mType) === -1) mType = 'expense';
   $$('#mType button').forEach(b => b.classList.toggle('active', b.dataset.t === mType));
-  mCat = '';
-  $('#mDate').value = L.todayStr();
-  $('#mTime').value = L.nowTime();
-  $('#mNote').value = '';
+  mCat = rec ? rec.category : '';
+  $('#mDate').value = rec ? rec.date : L.todayStr();
+  $('#mTime').value = rec ? rec.time : L.nowTime();
+  $('#mNote').value = rec ? rec.note : '';
+  $('#manualTitle').textContent = rec ? '编辑账单' : '手动记一笔';
+  $('#mSave').textContent = rec ? '保存修改' : '保存账单';
   resetCalc(calc);
+  if (rec) {
+    calc.display = L.centsToYuan(rec.amountCents);
+    calc.waiting = true; // 下一次按键直接替换原金额
+  }
   paintCalc(calc, '#mAmount', '#mExpr');
   renderManualCats();
   $('#manualMask').classList.add('show');
@@ -399,14 +439,18 @@ function saveManual() {
   const date = L.isValidDate($('#mDate').value);
   if (!date) { toast('请选择有效日期'); return; }
   const time = L.isValidTime($('#mTime').value) ? $('#mTime').value : L.nowTime();
-  const row = {
-    id: L.makeId(), amountCents: cents, type: mType,
-    category: mCat || '其他', note: $('#mNote').value.trim().slice(0, 40) || '未命名',
-    date, time, createdAt: new Date().toISOString()
-  };
-  if (commit(records.concat([row]))) {
+  const note = $('#mNote').value.trim().slice(0, 40) || '未命名';
+  const old = editingRecordId ? records.find(r => r.id === editingRecordId) : null;
+  const row = Object.assign({}, old || {}, {
+    id: old ? old.id : L.makeId(), amountCents: cents, type: mType,
+    category: mCat || '其他', note, date, time,
+    createdAt: old ? old.createdAt : new Date().toISOString()
+  });
+  const next = old ? records.map(r => r.id === old.id ? row : r) : records.concat([row]);
+  if (commit(next)) {
     $('#manualMask').classList.remove('show');
-    toast(`已记 ${L.TYPE_META[mType].label} ¥${L.fmtMoney(cents)}`);
+    playSound('save');
+    toast(old ? '账单已更新' : `已记 ${L.TYPE_META[mType].label} ¥${L.fmtMoney(cents)}`);
   }
 }
 
@@ -422,7 +466,7 @@ function renderCatList() {
   $('#catList').innerHTML = list.map(c => `
     <div class="cat-manage-row" data-name="${esc(c.name)}">
       <span class="cat-dot" style="--c:${c.color}"></span>
-      <span class="cat-emoji">${esc(c.icon)}</span>
+      <button class="cat-emoji" data-act="icon" aria-label="更换图标" title="更换图标">${esc(c.icon)}</button>
       <span class="cat-name">${esc(c.name)}</span>
       <button class="cat-edit" data-act="edit" aria-label="重命名"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.8l3.7 3.7L8 19.7H4.3V16z"/></svg></button>
       <button class="cat-del" data-act="del" aria-label="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 13.2h9l1-13.2"/></svg></button>
@@ -456,6 +500,21 @@ function handleCatAction(row, act) {
       commit(updated);
       renderCatList();
       toast('类别已更新');
+    });
+  } else if (act === 'icon') {
+    const currentIcon = ((categories[catManageType] || []).find(x => x.name === oldName) || {}).icon || '📌';
+    askIcon(`更换「${oldName}」的图标`, currentIcon).then(icon => {
+      icon = String(icon || '').trim().slice(0, 4);
+      if (!icon || icon === currentIcon) return;
+      const next = JSON.parse(JSON.stringify(categories));
+      const c = next[catManageType].find(x => x.name === oldName);
+      if (!c) return;
+      c.icon = icon;
+      if (!commitCategories(next)) return;
+      renderCatList();
+      renderList();
+      if (isPage('stats')) renderStats();
+      toast('图标已更新');
     });
   } else if (act === 'del') {
     if (oldName === '其他') { toast('「其他」不可删除'); return; }
@@ -600,30 +659,37 @@ function savePiggyForm() {
   if (activePiggyId === bank.id && $('#pdMask').classList.contains('show')) renderPiggyDetail();
 }
 
-function openPiggyMove(id, kind) {
+function openPiggyMove(id, kind, logId) {
   const p = piggies.find(x => x.id === id);
   if (!p) return;
   activePiggyId = id;
-  moveKind = kind === 'withdraw' ? 'withdraw' : 'deposit';
+  editingLogId = logId || null;
+  const g = editingLogId ? p.logs.find(x => x.id === editingLogId) : null;
+  moveKind = g ? g.kind : (kind === 'withdraw' ? 'withdraw' : 'deposit');
   $('#pmBank').textContent = `${L.piggyIcon(p.icon).emoji} ${p.name} · 当前 ¥${L.fmtMoney(p.currentCents)} / 目标 ¥${L.fmtMoney(p.targetCents)}`;
   $$('#pmKind button').forEach(b => b.classList.toggle('active', b.dataset.k === moveKind));
-  $('#pmDate').value = L.todayStr();
-  $('#pmTime').value = L.nowTime();
-  $('#pmNote').value = '';
+  $('#pmDate').value = g ? g.date : L.todayStr();
+  $('#pmTime').value = g ? g.time : L.nowTime();
+  $('#pmNote').value = g ? g.note : '';
   updateMoveForm();
   resetCalc(pigCalc);
+  if (g) {
+    pigCalc.display = L.centsToYuan(g.amountCents);
+    pigCalc.waiting = true;
+  }
   paintCalc(pigCalc, '#pmAmount', '#pmExpr');
   $('#pmMask').classList.add('show');
 }
 
 function updateMoveForm() {
   const p = activePiggy();
-  $('#pmTitle').textContent = moveKind === 'withdraw' ? '取出' : '存入';
+  const editing = !!editingLogId;
+  $('#pmTitle').textContent = editing ? '编辑记录' : (moveKind === 'withdraw' ? '取出' : '存入');
   $('#pmNoteLabel').textContent = moveKind === 'withdraw' ? '备注（必填）' : '备注（选填）';
   $('#pmNoteLabel').classList.toggle('required', moveKind === 'withdraw');
   $('#pmNote').placeholder = moveKind === 'withdraw' ? '例如：买机票' : '例如：这个月奖金';
   $('#pmAvail').textContent = moveKind === 'withdraw' && p ? '可取出 ¥' + L.fmtMoney(p.currentCents) : '';
-  $('#pmSave').textContent = moveKind === 'withdraw' ? '确认取出' : '确认存入';
+  $('#pmSave').textContent = editing ? '保存修改' : (moveKind === 'withdraw' ? '确认取出' : '确认存入');
 }
 
 function savePiggyMove() {
@@ -633,16 +699,17 @@ function savePiggyMove() {
   if (cents === null || cents <= 0) { toast('请输入大于 0 的金额'); return; }
   const note = $('#pmNote').value.trim();
   if (moveKind === 'withdraw' && !note) { toast('取钱必须填写备注'); $('#pmNote').focus(); return; }
-  const res = L.piggyApply(p, {
+  const fields = {
     kind: moveKind, amountCents: cents,
     date: $('#pmDate').value, time: $('#pmTime').value, note
-  });
+  };
+  const res = editingLogId ? L.piggyEditLog(p, editingLogId, fields) : L.piggyApply(p, fields);
   if (!res.ok) { toast(res.error); return; }
   if (!commitPiggies(piggies.map(x => x.id === p.id ? res.bank : x))) return;
   $('#pmMask').classList.remove('show');
   if ($('#pdMask').classList.contains('show')) renderPiggyDetail();
   playSound(res.full ? 'full' : moveKind);
-  toast(`${moveKind === 'withdraw' ? '已取出' : '已存入'} ¥${L.fmtMoney(cents)}${res.full ? ' · 目标达成！' : ''}`);
+  toast(editingLogId ? '记录已更新' : `${moveKind === 'withdraw' ? '已取出' : '已存入'} ¥${L.fmtMoney(cents)}${res.full ? ' · 目标达成！' : ''}`);
 }
 
 function openPiggyDetail(id) {
@@ -662,7 +729,7 @@ function renderPiggyDetail() {
   const logs = p.logs.slice().reverse();
   $('#pdCount').textContent = `${p.depositCount + p.withdrawCount} 笔记录`;
   $('#pdLogs').innerHTML = logs.length ? logs.map(g => `
-    <div class="pd-row">
+    <div class="pd-row" data-log="${esc(g.id)}" title="点击编辑这笔记录">
       <span class="pd-dot">${g.kind === 'withdraw' ? '取' : '存'}</span>
       <div class="pd-row-info"><b>${esc(g.note || (g.kind === 'withdraw' ? '取出' : '存入'))}</b><span>${esc(g.date)} ${esc(g.time)}</span></div>
       <span class="pd-amt ${g.kind === 'withdraw' ? 'out' : 'in'}">${g.kind === 'withdraw' ? '-' : '+'}¥${L.fmtMoney(g.amountCents)}</span>
@@ -919,7 +986,7 @@ function bindEvents() {
   });
 
   /* 手动记账 */
-  $('#btnManual').addEventListener('click', openManual);
+  $('#btnManual').addEventListener('click', () => openManual());
   $$('#mType button').forEach(b => b.addEventListener('click', () => {
     mType = b.dataset.t;
     $$('#mType button').forEach(x => x.classList.toggle('active', x === b));
@@ -1012,6 +1079,15 @@ function bindEvents() {
     if (!activePiggyId) return;
     $('#pdMask').classList.remove('show');
     openPiggyMove(activePiggyId, 'withdraw');
+  });
+  $('#pdLogs').addEventListener('click', e => {
+    const row = e.target.closest('[data-log]');
+    if (!row || !activePiggyId) return;
+    const p = activePiggy();
+    const g = p && p.logs.find(x => x.id === row.dataset.log);
+    if (!g) return;
+    $('#pdMask').classList.remove('show');
+    openPiggyMove(activePiggyId, g.kind, g.id);
   });
   $('#pdManage').addEventListener('click', () => { if (activePiggyId) openPiggyActions(activePiggyId); });
   $('#paEdit').addEventListener('click', () => {
@@ -1121,10 +1197,21 @@ function bindEvents() {
     if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); answerInput(e.target.value); }
   });
   $('#inputMask').addEventListener('click', e => { if (e.target === $('#inputMask')) answerInput(null); });
+  $('#iconPicker').addEventListener('click', e => {
+    const btn = e.target.closest('[data-icon]');
+    if (!btn) return;
+    pickedIcon = btn.dataset.icon;
+    $('#iconCustom').value = pickedIcon;
+    renderIconPicker();
+  });
+  $('#iconCancel').addEventListener('click', () => answerIcon(null));
+  $('#iconOk').addEventListener('click', () => answerIcon($('#iconCustom').value || pickedIcon));
+  $('#iconMask').addEventListener('click', e => { if (e.target === $('#iconMask')) answerIcon(null); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if ($('#confirmMask').classList.contains('show')) answerConfirm(false);
     if ($('#inputMask').classList.contains('show')) answerInput(null);
+    if ($('#iconMask').classList.contains('show')) answerIcon(null);
     $('#downloadMask').classList.remove('show');
   });
   $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('.mask').classList.remove('show')));

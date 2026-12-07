@@ -163,7 +163,7 @@ input::placeholder { color: var(--text-3); }
 .record-body {
   position: relative; display: flex; align-items: center; gap: 11px;
   min-height: 68px; padding: 11px 14px; background: var(--card);
-  box-shadow: var(--shadow); touch-action: pan-y;
+  box-shadow: var(--shadow); touch-action: pan-y; cursor: pointer;
   transition: transform .24s cubic-bezier(.32, .72, .24, 1); will-change: transform;
 }
 .rec-ic {
@@ -500,7 +500,11 @@ body.kb-open .page-pad { height: 24px; }
 }
 .cat-manage-row:last-child { border-bottom: none; }
 .cat-dot { width: 13px; height: 13px; border-radius: 4px; background: var(--c); flex-shrink: 0; }
-.cat-emoji { font-size: 17px; width: 24px; text-align: center; flex-shrink: 0; }
+.cat-emoji {
+  width: 44px; height: 44px; border-radius: 11px; flex-shrink: 0;
+  display: grid; place-items: center; font-size: 18px; color: var(--text);
+}
+.cat-emoji:active { background: var(--field); }
 .cat-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-edit, .cat-del { width: 44px; height: 44px; border-radius: 11px; color: var(--text-3); display: grid; place-items: center; }
 .cat-edit svg, .cat-del svg { width: 17px; height: 17px; }
@@ -663,3 +667,20 @@ body.kb-open .page-pad { height: 24px; }
 }
 .switch.on { background: var(--primary); }
 .switch.on::after { transform: translateX(18px); }
+
+/* 类别图标选择 */
+.icon-dialog { max-width: 360px; text-align: left; }
+.icon-dialog h2 { text-align: center; }
+.icon-picker {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+  max-height: 42vh; overflow-y: auto; margin-top: 16px; padding: 2px;
+}
+.icon-option {
+  min-height: 42px; border-radius: 10px; background: var(--field);
+  font-size: 19px; display: grid; place-items: center;
+  border: 1.5px solid transparent; transition: border-color .12s ease, transform .1s ease;
+}
+.icon-option:active { transform: scale(.92); }
+.icon-option.active { border-color: var(--primary); background: rgba(20, 184, 166, .09); }
+.pd-row[data-log] { cursor: pointer; }
+.pd-row[data-log]:active { background: var(--field); }

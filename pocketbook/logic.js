@@ -46,6 +46,13 @@
   };
   const PALETTE = ['#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#f43f5e', '#64748b'];
   const ICON_POOL = ['📌', '💡', '🎁', '☕', '🚗', '🏠', '📚', '🎵', '✈️', '🐱', '🌱', '💳'];
+  /** 类别图标选择器候选，可继续扩充 */
+  const CATEGORY_ICONS = [
+    '🍜', '🍔', '☕', '🧋', '🎂', '🛍️', '👕', '👟', '🧻', '💻', '📱', '🚌',
+    '🚗', '✈️', '🎮', '🎬', '🏠', '💊', '📚', '✏️', '💰', '🏆', '💼', '📈',
+    '🧧', '🧾', '🐷', '🙏', '🏦', '🪙', '🎁', '🌱', '🐱', '🐶', '🏀', '🎵',
+    '💡', '📌', '❤️', '👶', '🍎', '✈'
+  ];
 
   // 兼容旧版本引用
   const CATEGORY_META = DEFAULT_CATEGORIES.expense.reduce((m, c) => { m[c.name] = c; return m; }, {});
@@ -498,16 +505,48 @@
     return { ok: true, bank: next, log, full: piggyFull(next) };
   }
 
+  /**
+   * 编辑已有存取记录：可改类型/金额/日期时间/备注。
+   * 重算当前金额与笔数；取钱备注必填，且修改后余额不得为负。
+   */
+  function piggyEditLog(p, logId, fields) {
+    if (!p || !Array.isArray(p.logs)) return { ok: false, error: '存钱罐不存在' };
+    const idx = p.logs.findIndex(g => g.id === logId);
+    if (idx < 0) return { ok: false, error: '记录不存在' };
+    const f = fields && typeof fields === 'object' ? fields : {};
+    const kind = f.kind === 'withdraw' ? 'withdraw' : 'deposit';
+    const cents = Number.isSafeInteger(f.amountCents) ? f.amountCents : toCents(f.amount);
+    if (cents === null || cents <= 0) return { ok: false, error: '请输入大于 0 的金额' };
+    const note = String(f.note == null ? '' : f.note).trim().slice(0, 60);
+    if (kind === 'withdraw' && !note) return { ok: false, error: '取钱必须填写备注' };
+    let others = 0;
+    p.logs.forEach((g, i) => {
+      if (i !== idx) others += g.kind === 'deposit' ? g.amountCents : -g.amountCents;
+    });
+    const total = others + (kind === 'deposit' ? cents : -cents);
+    if (!Number.isSafeInteger(total) || total < 0) {
+      return { ok: false, error: '修改后取出金额会超过当前可用金额' };
+    }
+    const updated = normalizePiggyLog({
+      id: p.logs[idx].id, kind, amountCents: cents,
+      date: f.date, time: f.time, note: note || '存入', createdAt: p.logs[idx].createdAt
+    });
+    const logs = p.logs.slice();
+    logs[idx] = updated;
+    const bank = normalizePiggy(Object.assign({}, p, { logs }));
+    return { ok: true, bank, log: updated, full: piggyFull(bank) };
+  }
+
   const API = {
     TYPE_LIST, TYPE_META, DEFAULT_CATEGORIES, CATEGORY_META, CATEGORY_LIST,
-    CATEGORY_KEYWORDS, PALETTE, ICON_POOL,
+    CATEGORY_KEYWORDS, PALETTE, ICON_POOL, CATEGORY_ICONS,
     pad, fmtDate, todayStr, nowTime, isValidDate, isValidTime, parseDate, shiftDate, makeId,
     toCents, centsToYuan, fmtMoney, calcOp, periodRange, inRange,
     cloneDefaults, normalizeCategories, findCategory, newCategory, guessCategory,
     parseInput, normalizeRecord, makeRecord,
     csvCell, buildCSV, parseCSV, recordsFromCSV, recordsFromJSON,
     PIGGY_ICONS, piggyIcon, normalizePiggyLog, normalizePiggy, makePiggy,
-    piggyFull, piggyProgress, piggyApply
+    piggyFull, piggyProgress, piggyApply, piggyEditLog
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.PBLogic = API;

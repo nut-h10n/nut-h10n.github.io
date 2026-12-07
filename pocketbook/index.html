@@ -479,6 +479,19 @@
     </div>
   </div>
 
+  <!-- ==================== 图标选择弹窗 ==================== -->
+  <div class="mask" id="iconMask">
+    <div class="dialog icon-dialog" role="dialog" aria-modal="true" aria-labelledby="iconTitle">
+      <h2 id="iconTitle">选择图标</h2>
+      <div class="icon-picker" id="iconPicker"></div>
+      <input class="ip-input" id="iconCustom" type="text" maxlength="4" placeholder="也可以直接输入一个 emoji">
+      <div class="dialog-actions">
+        <button class="btn-ghost" id="iconCancel">取消</button>
+        <button class="btn-primary" id="iconOk">确定</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 确认弹窗 ==================== -->
   <div class="mask" id="confirmMask">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
